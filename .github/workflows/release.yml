@@ -1,0 +1,123 @@
+name: Release DIYnoname Extension
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-latest
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Package extension zip
+        id: package
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, zipfile
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+
+          src = Path("DIYnoname")
+          for req in ("info.json", "extension.js"):
+              if not (src / req).is_file():
+                  raise SystemExit(f"Missing {src / req}")
+
+          info = json.loads((src / "info.json").read_text("utf-8"))
+          ext_name = str(info.get("name", "DIYnoname")).strip()
+          version = str(info.get("version", "0.0.0")).strip()
+
+          dist = Path("dist")
+          dist.mkdir(exist_ok=True)
+          zip_name = f"{ext_name}.zip"
+          zip_path = dist / zip_name
+
+          skip_files = {".DS_Store", "Thumbs.db", "desktop.ini"}
+          skip_dirs = {"__MACOSX", ".git"}
+          entries = []
+
+          with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, dirs, files in os.walk(src):
+                  dirs[:] = sorted(d for d in dirs if d not in skip_dirs)
+                  for f in sorted(files):
+                      if f in skip_files:
+                          continue
+                      p = Path(root) / f
+                      arc = p.relative_to(src).as_posix()
+                      zf.write(p, arc)
+                      entries.append((arc, p.stat().st_size))
+
+          with zipfile.ZipFile(zip_path, "r") as zf:
+              if zf.testzip() is not None:
+                  raise SystemExit("Corrupt zip archive")
+              names = set(zf.namelist())
+              if not {"info.json", "extension.js"} <= names:
+                  raise SystemExit(f"Missing root files: {sorted(names)}")
+              for zi in zf.infolist():
+                  if any(ord(c) > 127 for c in zi.filename) and not (zi.flag_bits & 0x800):
+                      raise SystemExit(f"Missing UTF-8 flag: {zi.filename}")
+
+          sha = os.environ["COMMIT_SHA"]
+          short_sha = sha[:7]
+          repo = os.environ["REPO"]
+          now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S UTC+8")
+          commits = subprocess.check_output(
+              ["git", "log", "-n", "5", "--pretty=format:- `%h` %s (%ad)", "--date=short"],
+              text=True,
+          ).strip()
+
+          fmt = lambda n: f"{n/1048576:.2f} MB" if n >= 1048576 else (f"{n/1024:.1f} KB" if n >= 1024 else f"{n} B")
+          files_md = "\n".join(f"- `{n}` ({fmt(s)})" for n, s in entries)
+          zip_size = fmt(zip_path.stat().st_size)
+
+          notes = (
+              f"自动构建自 `main` 分支最新提交。\n\n"
+              f"- **扩展名称**：`{ext_name}`\n"
+              f"- **扩展版本**：`{version}`\n"
+              f"- **对应提交**：[`{short_sha}`](https://github.com/{repo}/commit/{sha})\n"
+              f"- **构建时间**：{now}\n"
+              f"- **压缩包大小**：{zip_size}\n\n"
+              f"### 本地导入方法\n"
+              f"下载 `{zip_name}` 后，在无名杀中进入 **扩展 → 获取扩展 → 导入扩展**，直接选择该压缩包导入即可。\n\n"
+              f"### 包内文件清单（ZIP 根目录）\n{files_md}\n\n"
+              f"### 最近提交\n{commits}\n"
+          )
+          Path("release-notes.md").write_text(notes, "utf-8")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"zip_path={zip_path.as_posix()}\n")
+              out.write(f"release_title={ext_name} Latest (v{version} - {short_sha})\n")
+
+          print(f"Packaged {zip_path} ({zip_size}), {len(entries)} files")
+          PY
+
+      - name: Publish rolling latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          RELEASE_TITLE: ${{ steps.package.outputs.release_title }}
+        run: |
+          git tag -f latest "${GITHUB_SHA}"
+          git push -f origin refs/tags/latest
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest "${ZIP_PATH}" --clobber
+            gh release edit latest --title "${RELEASE_TITLE}" --notes-file release-notes.md --latest
+          else
+            gh release create latest "${ZIP_PATH}" --title "${RELEASE_TITLE}" --notes-file release-notes.md --latest
+          fi
