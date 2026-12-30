@@ -70,7 +70,23 @@ function installSoloDoubleCharacter() {
 	return {name:"DIYnoname",editable:true,connect:false,arenaReady:function(){
     installSoloDoubleCharacter();
 },content:function(config,pack){
-    
+    lib.namePrefix.set("绝", {
+        getSpan(prefix) {
+            const span = document.createElement("span");
+            span.style.color = "#fff";
+            span.style.textShadow = "0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff";
+            span.textContent = prefix;
+            return span.outerHTML;
+        },
+    });
+    const { character, translate } = pack.character;
+    for (const [id, info] of Object.entries(character)) {
+        const shen = (Array.isArray(info) ? info[1] : info.group) === "shen";
+        const prefix = shen ? "绝神·" : "绝·";
+        translate[id] = prefix + (translate[id] || id);
+        if (translate[id + "_ab"]) translate[id + "_ab"] = prefix + translate[id + "_ab"];
+        translate[id + "_prefix"] = shen ? "绝|神|·" : "绝|·";
+    }
 },prepare:function(){
     
 },precontent:function(config){
@@ -668,6 +684,6 @@ function installSoloDoubleCharacter() {
     author: "Hadeanyolo",
     diskURL: "",
     forumURL: "",
-    version: "1.0.3",
+    version: "1.0.4",
 },files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg"],"card":[],"skill":[],"audio":[]}} 
 });
