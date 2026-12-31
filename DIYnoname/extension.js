@@ -158,15 +158,34 @@ function installSoloDoubleCharacter() {
                 hp: 5,
                 maxHp: 5,
                 hujia: 0,
-                skills: ["diy_dcjijie", "dchuiji"],
+                skills: ["diy_dcjijie", "dchuiji", "diy_lingbo", "diy_jiaoxia", "yjluoshen", "qingguo"],
                 isAiForbidden: true,
                 img: "extension/DIYnoname/甄姬.gif",
                 skinPath: "ext:DIYnoname/skin/甄姬/",
+            },
+            "曹金玉": {
+                sex: "female",
+                group: "shen",
+                hp: 7,
+                maxHp: 7,
+                hujia: 0,
+                skills: ["diy_yuqi", "diy_shanshen", "diy_xianjing", "olchunhui", "olxiasheng", "olqiumu"],
+                isAiForbidden: true,
+                img: "extension/DIYnoname/曹金玉.jpg",
+                skinPath: "ext:DIYnoname/skin/曹金玉/",
+                dieAudios: ["caojinyu"],
             },
         },
         characterIntro: {
             "孙寒华": "孙寒华，吴地女冠，传为孙氏宗室之女。自幼慕道，远离纷争，潜心修习道法。其人清静自持，心怀济世之念，后世留下诸多传说。",
             "甄姬": "中山无极人，别称甄洛或甄宓，谥号文昭甄皇后。魏文帝曹丕的正室。懂诗文，有倾国倾城之貌，《洛神赋》即是曹植为她所作。",
+            "曹金玉": "金乡公主，曹氏，沛国谯县人，魏武帝曹操与杜夫人之女，适玄学名士何晏。自幼端雅娴静、性情温婉，身处曹魏宗室风云变幻之间仍守心自持；高平陵之变后何晏遇难，唯留孤影向隅，后世常以曹金玉称之。",
+        },
+        dynamicTranslate: {
+            diy_yuqi(player) {
+                const info = lib.skill.diy_yuqi.getInfo(player);
+                return "每回合限十次。当有角色受到伤害后，若你至其的距离不大于<span class=thundertext>" + info[0] + "</span>，则你可以观看牌堆顶的<span class=firetext>" + info[1] + "</span>张牌。你将其中至多<span class=greentext>" + info[2] + "</span>张牌交给受伤角色，然后可以获得剩余牌中的至多<span class=yellowtext>" + info[3] + "</span>张牌，并将其余牌以原顺序放回牌堆顶。（所有具有颜色的数字至多为10）";
+            },
         },
         translate: {
             "蔡琰": "蔡琰",
@@ -176,6 +195,7 @@ function installSoloDoubleCharacter() {
             "孙寒华": "孙寒华",
             "张宁": "张宁",
             "甄姬": "甄姬",
+            "曹金玉": "曹金玉",
         },
     },
     card: {
@@ -724,6 +744,345 @@ function installSoloDoubleCharacter() {
                     },
                 },
             },
+            // 甄姬：内置洛水仙子【凌波】【皎霞】，保留原版配音且不依赖挑战武将玩法包。
+            "diy_lingbo": {
+                audio: ["qingguo", 2],
+                trigger: { player: ["respond", "useCard"] },
+                filter(event, player) {
+                    return event.card.name === "shan";
+                },
+                frequent: true,
+                async content(event, trigger, player) {
+                    await player.draw(2);
+                },
+                ai: {
+                    mingzhi: false,
+                    effect: {
+                        target_use(card, player, target) {
+                            if (get.tag(card, "respondShan")) {
+                                const shans = target.countCards("h", "shan");
+                                const hs = target.countCards("h");
+                                if (shans > 1) return [0, 1];
+                                if (shans && hs > 2) return [0, 1];
+                                if (shans) return [0, 0];
+                                if (hs > 2) return [0, 0];
+                                if (hs > 1) return [1, 0.5];
+                                return [1.5, 0];
+                            }
+                        },
+                    },
+                    threaten: 0.8,
+                },
+            },
+            "diy_jiaoxia": {
+                audio: ["jiaoxia", 2],
+                trigger: { target: "useCardToTargeted" },
+                filter(event, player) {
+                    return event.card && get.color(event.card) === "red";
+                },
+                frequent: true,
+                async content(event, trigger, player) {
+                    await player.draw();
+                },
+                ai: {
+                    effect(card, player, target) {
+                        if (get.color(card) === "red") {
+                            return [1, 1];
+                        }
+                    },
+                },
+            },
+            // 曹金玉：迁移限定专属【隅泣】【善身】【娴静】，保留原版配音，统一读写 diy_yuqi 状态（初始 [2,3,1,1]、上限 10、每回合限 10 次）。
+            "diy_yuqi": {
+                audio: "yuqi",
+                trigger: { global: "damageEnd" },
+                getInfo(player) {
+                    if (!player.storage.diy_yuqi) {
+                        player.storage.diy_yuqi = [2, 3, 1, 1];
+                    }
+                    return player.storage.diy_yuqi;
+                },
+                usable: 10,
+                filter(event, player) {
+                    const list = lib.skill.diy_yuqi.getInfo(player);
+                    return event.player.isIn() && get.distance(player, event.player) <= list[0];
+                },
+                logTarget: "player",
+                async content(event, trigger, player) {
+                    const list = lib.skill.diy_yuqi.getInfo(player);
+                    const {
+                        targets: [target],
+                    } = event;
+                    const cards = get.cards(list[1], true);
+                    await game.cardsGotoOrdering(cards);
+                    const next = player.chooseToMove_new(true, "隅泣");
+                    next.set("list", [
+                        ["牌堆顶的牌", cards],
+                        [
+                            ["交给" + get.translation(target) + '<div class="text center">至少一张' + (list[2] > 1 ? "<br>至多" + get.cnNumber(list[2]) + "张" : "") + "</div>"],
+                            ['交给自己<div class="text center">至多' + get.cnNumber(list[3]) + "张</div>"],
+                        ],
+                    ]);
+                    next.set("filterMove", function (from, to, moved) {
+                        const info = lib.skill.diy_yuqi.getInfo(_status.event.player);
+                        if (to == 1) {
+                            return moved[1].length < info[2];
+                        }
+                        if (to == 2) {
+                            return moved[2].length < info[3];
+                        }
+                        return true;
+                    });
+                    next.set("processAI", function (list) {
+                        const cards = list[0][1].slice(0).sort(function (a, b) {
+                            return get.value(b, "raw") - get.value(a, "raw");
+                        });
+                        const player = _status.event.player;
+                        const target = _status.event.getTrigger().player;
+                        const info = lib.skill.diy_yuqi.getInfo(player);
+                        const cards1 = cards.splice(0, Math.min(info[3], cards.length - 1));
+                        const card2 = get.attitude(player, target) > 0 ? cards.shift() : cards.pop();
+                        return [cards, [card2], cards1];
+                    });
+                    next.set("filterOk", function (moved) {
+                        return moved[1].length > 0;
+                    });
+                    const result = await next.forResult();
+                    if (result.bool) {
+                        const moved = result.moved;
+                        cards.removeArray(moved[1]);
+                        cards.removeArray(moved[2]);
+                        if (cards.length) {
+                            await game.cardsGotoPile(cards.slice().reverse(), "insert");
+                        }
+                        const gainList = [[target, moved[1]]];
+                        if (moved[2].length) {
+                            gainList.push([player, moved[2]]);
+                        }
+                        await game
+                            .loseAsync({
+                                gain_list: gainList,
+                                giver: player,
+                                animate: "draw",
+                            })
+                            .setContent("gaincardMultiple");
+                    }
+                },
+                mark: true,
+                intro: {
+                    content(storage, player) {
+                        const info = lib.skill.diy_yuqi.getInfo(player);
+                        return '<div class="text center"><span class=thundertext>蓝色：' + info[0] + "</span>　<span class=firetext>红色：" + info[1] + "</span><br><span class=greentext>绿色：" + info[2] + "</span>　<span class=yellowtext>黄色：" + info[3] + "</span></div>";
+                    },
+                },
+                ai: {
+                    threaten: 8.8,
+                },
+                init(player, skill) {
+                    const list = lib.skill.diy_yuqi.getInfo(player);
+                    player.addTip(skill, get.translation(skill) + " " + list.slice().join(" "));
+                },
+                onremove: (player, skill) => player.removeTip(skill),
+            },
+            "diy_shanshen": {
+                audio: "shanshen",
+                trigger: { global: "die" },
+                async cost(event, trigger, player) {
+                    const bool = !player.hasAllHistory("sourceDamage", function (evt) {
+                        return evt.player == trigger.player;
+                    });
+                    const list = get.info("diy_yuqi").getInfo(player);
+                    const result = await player
+                        .chooseControl(
+                            "<span class=thundertext>蓝色(" + list[0] + ")</span>",
+                            "<span class=firetext>红色(" + list[1] + ")</span>",
+                            "<span class=greentext>绿色(" + list[2] + ")</span>",
+                            "<span class=yellowtext>黄色(" + list[3] + ")</span>",
+                            "cancel2"
+                        )
+                        .set("prompt", get.prompt(event.skill))
+                        .set("prompt2", "令〖隅泣〗中的一个数字+2" + (bool ? "并回复1点体力" : ""))
+                        .set("ai", function () {
+                            const player = _status.event.player;
+                            const info = lib.skill.diy_yuqi.getInfo(player);
+                            if (
+                                info[0] < info[3] &&
+                                game.countPlayer(function (current) {
+                                    return get.distance(player, current) <= info[0];
+                                }) < Math.min(3, game.countPlayer())
+                            ) {
+                                return 0;
+                            }
+                            if (info[3] < info[1] - 1) {
+                                return 3;
+                            }
+                            if (info[1] < 10) {
+                                return 1;
+                            }
+                            if (
+                                info[0] < 10 &&
+                                game.hasPlayer(function (current) {
+                                    return current != player && get.distance(player, current) > info[0];
+                                })
+                            ) {
+                                return 0;
+                            }
+                            return 2;
+                        })
+                        .forResult();
+                    if (result.control != "cancel2") {
+                        event.result = {
+                            bool: true,
+                            cost_data: [result.control, result.index],
+                        };
+                    }
+                },
+                logTarget: "player",
+                async content(event, trigger, player) {
+                    const {
+                        targets,
+                        cost_data: [control, index],
+                    } = event;
+                    const name = "diy_yuqi";
+                    const list = get.info(name).getInfo(player);
+                    list[index] = Math.min(10, list[index] + 2);
+                    game.log(player, "将", control, "数字改为", "#y" + list[index]);
+                    if (player.hasSkill(name)) {
+                        player.markSkill(name);
+                        get.info(name).init(player, name);
+                    }
+                    if (
+                        !player.hasAllHistory("sourceDamage", function (evt) {
+                            return evt.player == targets[0];
+                        })
+                    ) {
+                        await player.recover();
+                    }
+                },
+                ai: {
+                    combo: "diy_yuqi",
+                },
+            },
+            "diy_xianjing": {
+                audio: "xianjing",
+                trigger: { player: "phaseZhunbeiBegin" },
+                filter(event, player) {
+                    return player.hasSkill("diy_yuqi");
+                },
+                async cost(event, trigger, player) {
+                    const list = get.info("diy_yuqi").getInfo(player);
+                    const result = await player
+                        .chooseControl(
+                            "<span class=thundertext>蓝色(" + list[0] + ")</span>",
+                            "<span class=firetext>红色(" + list[1] + ")</span>",
+                            "<span class=greentext>绿色(" + list[2] + ")</span>",
+                            "<span class=yellowtext>黄色(" + list[3] + ")</span>",
+                            "cancel2"
+                        )
+                        .set("prompt", get.prompt(event.skill))
+                        .set("prompt2", "令〖隅泣〗中的一个数字+1")
+                        .set("ai", function () {
+                            const player = _status.event.player;
+                            const info = lib.skill.diy_yuqi.getInfo(player);
+                            if (
+                                info[0] < info[3] &&
+                                game.countPlayer(function (current) {
+                                    return get.distance(player, current) <= info[0];
+                                }) < Math.min(3, game.countPlayer())
+                            ) {
+                                return 0;
+                            }
+                            if (info[3] < info[1] - 1) {
+                                return 3;
+                            }
+                            if (info[1] < 10) {
+                                return 1;
+                            }
+                            if (
+                                info[0] < 10 &&
+                                game.hasPlayer(function (current) {
+                                    return current != player && get.distance(player, current) > info[0];
+                                })
+                            ) {
+                                return 0;
+                            }
+                            return 2;
+                        })
+                        .forResult();
+                    if (result.control != "cancel2") {
+                        event.result = {
+                            bool: true,
+                            cost_data: [result.control, result.index],
+                        };
+                    }
+                },
+                async content(event, trigger, player) {
+                    const {
+                        cost_data: [control, index],
+                    } = event;
+                    const name = "diy_yuqi";
+                    const list = get.info(name).getInfo(player);
+                    list[index] = Math.min(10, list[index] + 1);
+                    game.log(player, "将", control, "数字改为", "#y" + list[index]);
+                    if (player.hasSkill(name)) {
+                        player.markSkill(name);
+                        get.info(name).init(player, name);
+                    }
+                    if (player.isDamaged()) {
+                        return;
+                    }
+                    const result = await player
+                        .chooseControl(
+                            "<span class=thundertext>蓝色(" + list[0] + ")</span>",
+                            "<span class=firetext>红色(" + list[1] + ")</span>",
+                            "<span class=greentext>绿色(" + list[2] + ")</span>",
+                            "<span class=yellowtext>黄色(" + list[3] + ")</span>",
+                            "cancel2"
+                        )
+                        .set("prompt", get.prompt(event.skill))
+                        .set("prompt2", "令〖隅泣〗中的一个数字+1")
+                        .set("ai", function () {
+                            const player = _status.event.player;
+                            const info = lib.skill.diy_yuqi.getInfo(player);
+                            if (
+                                info[0] < info[3] &&
+                                game.countPlayer(function (current) {
+                                    return get.distance(player, current) <= info[0];
+                                }) < Math.min(3, game.countPlayer())
+                            ) {
+                                return 0;
+                            }
+                            if (info[3] < info[1] - 1) {
+                                return 3;
+                            }
+                            if (info[1] < 10) {
+                                return 1;
+                            }
+                            if (
+                                info[0] < 10 &&
+                                game.hasPlayer(function (current) {
+                                    return current != player && get.distance(player, current) > info[0];
+                                })
+                            ) {
+                                return 0;
+                            }
+                            return 2;
+                        })
+                        .forResult();
+                    if (result.control != "cancel2") {
+                        const { control, index } = result;
+                        list[index] = Math.min(10, list[index] + 1);
+                        game.log(player, "将", control, "数字改为", "#y" + list[index]);
+                        if (player.hasSkill(name)) {
+                            player.markSkill(name);
+                            get.info(name).init(player, name);
+                        }
+                    }
+                },
+                ai: {
+                    combo: "diy_yuqi",
+                },
+            },
         },
         translate: {
             "diy_dcchongxu": "冲虚",
@@ -746,12 +1105,22 @@ function installSoloDoubleCharacter() {
             "引霆_info": "锁定技，当一名角色受到雷电伤害后，你摸一张牌。",
             "diy_dcjijie": "己诫",
             "diy_dcjijie_info": "锁定技，其他角色于其回合外得到牌后，你摸等量的牌；每回合限一次，其他角色于其回合外回复体力后，你回复等量的体力。",
+            "diy_lingbo": "凌波",
+            "diy_lingbo_info": "每当你使用或打出一张闪，你可以摸两张牌。",
+            "diy_jiaoxia": "皎霞",
+            "diy_jiaoxia_info": "每当你成为红色牌的目标，你可以摸一张牌。",
+            "diy_yuqi": "隅泣",
+            "diy_yuqi_info": "每回合限十次。当有角色受到伤害后，若你至其的距离不大于<span class=thundertext>2</span>，则你可以观看牌堆顶的<span class=firetext>3</span>张牌。你将其中至多<span class=greentext>1</span>张牌交给受伤角色，然后可以获得剩余牌中的至多<span class=yellowtext>1</span>张牌，并将其余牌以原顺序放回牌堆顶。（所有具有颜色的数字至多为10）",
+            "diy_shanshen": "善身",
+            "diy_shanshen_info": "当有角色死亡时，你可令你的〖隅泣〗中的一个具有颜色的数字+2。然后若你未对该角色造成过伤害，则你回复1点体力。",
+            "diy_xianjing": "娴静",
+            "diy_xianjing_info": "准备阶段，你可令你的〖隅泣〗中的一个具有颜色的数字+1。若你的体力值等于体力上限，则你可以重复一次此流程。",
         },
     },
     intro: "自用DIY武将扩展",
     author: "Hadeanyolo",
     diskURL: "",
     forumURL: "",
-    version: "1.0.8",
-},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg","甄姬.gif"],"card":[],"skill":[],"audio":[]}}
+    version: "1.0.9",
+},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg","甄姬.gif","曹金玉.jpg"],"card":[],"skill":[],"audio":[]}}
 });
