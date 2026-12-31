@@ -152,9 +152,20 @@ function installSoloDoubleCharacter() {
                 isAiForbidden: true,
                 img: "extension/DIYnoname/张宁.jpg",
             },
+            "甄姬": {
+                sex: "female",
+                group: "shen",
+                hp: 5,
+                maxHp: 5,
+                hujia: 0,
+                skills: ["diy_dcjijie", "dchuiji"],
+                isAiForbidden: true,
+                img: "extension/DIYnoname/甄姬.jpg",
+            },
         },
         characterIntro: {
             "孙寒华": "孙寒华，吴地女冠，传为孙氏宗室之女。自幼慕道，远离纷争，潜心修习道法。其人清静自持，心怀济世之念，后世留下诸多传说。",
+            "甄姬": "中山无极人，别称甄洛或甄宓，谥号文昭甄皇后。魏文帝曹丕的正室。懂诗文，有倾国倾城之貌，《洛神赋》即是曹植为她所作。",
         },
         translate: {
             "蔡琰": "蔡琰",
@@ -163,6 +174,7 @@ function installSoloDoubleCharacter() {
             "黄盖": "黄盖",
             "孙寒华": "孙寒华",
             "张宁": "张宁",
+            "甄姬": "甄姬",
         },
     },
     card: {
@@ -658,6 +670,59 @@ function installSoloDoubleCharacter() {
                 "skill_id": "yinting",
                 "_priority": 0,
             },
+            // 甄姬：保留 SP甄宓 原配音与【惠济】(dchuiji)，调整【己诫】为摸牌不限次数、回复体力每回合限一次。
+            "diy_dcjijie": {
+                audio: "dcjijie",
+                trigger: {
+                    global: ["gainAfter", "loseAsyncAfter", "recoverAfter"],
+                },
+                getIndex(event, player) {
+                    if (event.name !== "loseAsync") {
+                        return [[event.player]];
+                    }
+                    return [
+                        game
+                            .filterPlayer(current => {
+                                return current !== player && _status.currentPhase !== current && event.getg(current).length > 0;
+                            })
+                            .sortBySeat(),
+                    ];
+                },
+                filter(event, player, triggername, targets) {
+                    if (event.name === "recover") {
+                        if (player.getStorage("diy_dcjijie_used")?.includes("recover")) return false;
+                        return targets[0] !== player && _status.currentPhase !== targets[0] && player.isDamaged();
+                    }
+                    return targets.some(current => {
+                        return current !== player && _status.currentPhase !== current && event.getg(current).length > 0;
+                    });
+                },
+                forced: true,
+                logTarget(event, player, triggername, targets) {
+                    return targets;
+                },
+                async content(event, trigger, player) {
+                    if (trigger.name === "recover") {
+                        player.addTempSkill("diy_dcjijie_used");
+                        player.markAuto("diy_dcjijie_used", ["recover"]);
+                        await player.recover(trigger.num);
+                    } else {
+                        const count = game.countPlayer(current => {
+                            if (current === player || _status.currentPhase === current) {
+                                return 0;
+                            }
+                            return trigger.getg(current).length;
+                        });
+                        if (count > 0) await player.draw(count);
+                    }
+                },
+                subSkill: {
+                    used: {
+                        charlotte: true,
+                        onremove: true,
+                    },
+                },
+            },
         },
         translate: {
             "diy_dcchongxu": "冲虚",
@@ -678,12 +743,14 @@ function installSoloDoubleCharacter() {
             "显道_info": "一名角色的判定牌生效前，你可以打出一张牌替换之，然后摸一张牌。",
             "引霆": "引霆",
             "引霆_info": "锁定技，当一名角色受到雷电伤害后，你摸一张牌。",
+            "diy_dcjijie": "己诫",
+            "diy_dcjijie_info": "锁定技，其他角色于其回合外得到牌后，你摸等量的牌；每回合限一次，其他角色于其回合外回复体力后，你回复等量的体力。",
         },
     },
     intro: "自用DIY武将扩展",
     author: "Hadeanyolo",
     diskURL: "",
     forumURL: "",
-    version: "1.0.5",
-},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg"],"card":[],"skill":[],"audio":[]}} 
+    version: "1.0.6",
+},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg","甄姬.jpg"],"card":[],"skill":[],"audio":[]}} 
 });

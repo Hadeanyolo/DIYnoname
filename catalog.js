@@ -1,8 +1,8 @@
 extension["DIYnoname"] = {
     date: "2026/12/31",
     author: "Hadeanyolo",
-    intro: "个人自用 DIY 武将扩展，包含蔡琰、玄德、黄盖、张宁。",
-    version: "1.0.5",
+    intro: "个人自用 DIY 武将扩展，包含蔡琰、玄德、黄盖、孙寒华、张宁、甄姬。",
+    version: "1.0.6",
     size: "3MB",
     files: [
         "info.json",
@@ -10,6 +10,7 @@ extension["DIYnoname"] = {
         "玄德.jpg",
         "黄盖.jpg",
         "张宁.jpg",
-        "孙寒华.jpg"
+        "孙寒华.jpg",
+        "甄姬.jpg"
     ]
 };
