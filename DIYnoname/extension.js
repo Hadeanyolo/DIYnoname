@@ -160,7 +160,7 @@ function installSoloDoubleCharacter() {
                 hujia: 0,
                 skills: ["diy_dcjijie", "dchuiji"],
                 isAiForbidden: true,
-                img: "extension/DIYnoname/甄姬.jpg",
+                img: "extension/DIYnoname/甄姬.gif",
             },
         },
         characterIntro: {
@@ -751,6 +751,6 @@ function installSoloDoubleCharacter() {
     author: "Hadeanyolo",
     diskURL: "",
     forumURL: "",
-    version: "1.0.6",
-},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg","甄姬.jpg"],"card":[],"skill":[],"audio":[]}} 
+    version: "1.0.7",
+},files:{"character":["蔡琰.jpg","张宁.jpg","玄德.jpg","黄盖.jpg","孙寒华.jpg","甄姬.gif"],"card":[],"skill":[],"audio":[]}}
 });

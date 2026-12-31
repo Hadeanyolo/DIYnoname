@@ -21,7 +21,7 @@
 - `catalog.js`：无名杀扩展下载目录。
 - `DIYnoname/extension.js`：扩展入口（包含武将、技能配置）。
 - `DIYnoname/info.json`：扩展信息。
-- `DIYnoname/*.jpg`：6 名武将的立绘。
+- `DIYnoname/*.jpg` 和 `DIYnoname/甄姬.gif`：5 张静态立绘和甄姬的动态立绘。
 
 注意：原扩展「1.11.6DIY」与新扩展「DIYnoname」属于不同扩展名。如果手机端仍装有旧扩展，请先禁用或卸载旧扩展，避免重复加载同名武将/技能。
 
