@@ -2,8 +2,8 @@ extension["DIYnoname"] = {
     date: "2026/12/31",
     author: "Hadeanyolo",
     intro: "个人自用 DIY 武将扩展，包含蔡琰、玄德、黄盖、孙寒华、张宁、甄姬。",
-    version: "1.0.7",
-    size: "7MB",
+    version: "1.0.8",
+    size: "8.4MB",
     files: [
         "info.json",
         "蔡琰.jpg",
@@ -11,6 +11,22 @@ extension["DIYnoname"] = {
         "黄盖.jpg",
         "张宁.jpg",
         "孙寒华.jpg",
-        "甄姬.gif"
+        "甄姬.gif",
+        "skin/甄姬/临水照花.jpg",
+        "skin/甄姬/娇花照水.jpg",
+        "skin/甄姬/战场绝版.jpg",
+        "skin/甄姬/才颜双绝.jpg",
+        "skin/甄姬/明珠耀躯.jpg",
+        "skin/甄姬/月夜情满.jpg",
+        "skin/甄姬/洛水仙子.jpg",
+        "skin/甄姬/洛水神女.jpg",
+        "skin/甄姬/牛年清明.jpg",
+        "skin/甄姬/瑶池采莲.jpg",
+        "skin/甄姬/界限突破.jpg",
+        "skin/甄姬/翩若惊鸿·十周年.jpg",
+        "skin/甄姬/翩若惊鸿·移动版.jpg",
+        "skin/甄姬/花好月圆.jpg",
+        "skin/甄姬/萤绕佳人.jpg",
+        "skin/甄姬/虚拟天团.jpg"
     ]
 };
